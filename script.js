@@ -49,7 +49,7 @@ function playSound(key) {
 // 從 KV 載入最高分
 async function loadHighScore() {
   try {
-    const res = await fetch(`/api/${HIGHSCORE_KEY}`);
+    const res = await fetch(`/api/kv/${HIGHSCORE_KEY}`);
     if (res.ok) {
       const data = await res.json();
       state.highScore = data.value || 0;
@@ -65,7 +65,7 @@ async function saveHighScore() {
   if (state.score > state.highScore) {
     state.highScore = state.score;
     try {
-      await fetch(`/api/${HIGHSCORE_KEY}`, {
+      await fetch(`/api/kv/${HIGHSCORE_KEY}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ value: state.highScore }),
