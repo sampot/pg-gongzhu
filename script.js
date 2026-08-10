@@ -51,8 +51,9 @@ async function loadHighScore() {
   try {
     const res = await fetch(`/api/kv/${HIGHSCORE_KEY}`);
     if (res.ok) {
-      const data = await res.json();
-      state.highScore = data.value || 0;
+      state.highScore = parseInt(await res.text(), 10) || 0;
+    } else {
+      state.highScore = 0;
     }
   } catch (e) {
     // 若 KV 無資料，使用 0
@@ -66,9 +67,8 @@ async function saveHighScore() {
     state.highScore = state.score;
     try {
       await fetch(`/api/kv/${HIGHSCORE_KEY}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ value: state.highScore }),
+        method: 'PUT',
+        body: String(state.highScore),
       });
     } catch (e) {
       // KV 寫入失敗不影響遊戲
