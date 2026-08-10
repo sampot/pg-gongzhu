@@ -1,0 +1,16 @@
+# 資產檔案（二進位，不進 git）
+game-assets/
+
+# 編輯器快取
+.idea/
+.vscode/
+*.suo
+*.user
+
+# OS 檔案
+.DS_Store
+Thumbs.db
+
+# 開發暫存
+node_modules/
+tmp/
