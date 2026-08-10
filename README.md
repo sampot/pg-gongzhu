@@ -17,6 +17,7 @@
 - 純 HTML + CSS + JavaScript（無 build 階段）
 - 響應式設計，支援手機/平板/桌面
 - 使用 Kenney.nl CC0 音效資源
+- **分數持久化**：透過 Playgrounds Functions `/api/` 路徑使用 `env.KV`（跨沙盒分享最高分）
 
 ## 放置位置
 

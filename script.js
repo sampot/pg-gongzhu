@@ -4,10 +4,13 @@
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => Array.from(document.querySelectorAll(sel));
 
+// KV 金鑰
+const HIGHSCORE_KEY = 'pg-gongzhu-highscore';
+
 // 遊戲狀態
 const state = {
   score: 0,
-  highScore: parseInt(localStorage.getItem('pg-gongzhu-highscore') || '0', 10),
+  highScore: 0,
   history: [],
   gameOver: false,
 };
@@ -43,21 +46,44 @@ function playSound(key) {
   }
 }
 
-// 更新高分存檔
-function saveHighScore() {
+// 從 KV 載入最高分
+async function loadHighScore() {
+  try {
+    const res = await fetch(`/api/${HIGHSCORE_KEY}`);
+    if (res.ok) {
+      const data = await res.json();
+      state.highScore = data.value || 0;
+    }
+  } catch (e) {
+    // 若 KV 無資料，使用 0
+    state.highScore = 0;
+  }
+}
+
+// 儲存最高分到 KV
+async function saveHighScore() {
   if (state.score > state.highScore) {
     state.highScore = state.score;
-    localStorage.setItem('pg-gongzhu-highscore', String(state.highScore));
+    try {
+      await fetch(`/api/${HIGHSCORE_KEY}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ value: state.highScore }),
+      });
+    } catch (e) {
+      // KV 寫入失敗不影響遊戲
+      console.warn('KV write failed:', e);
+    }
   }
 }
 
 // 抽卡
-function drawCard() {
+async function drawCard() {
   if (state.gameOver) return;
 
   // 隨機抽一張卡
   const card = cards[Math.floor(Math.random() * cards.length)];
-  
+
   // 計分
   if (card.type === 'pig') {
     // 抽到豬：得 2 分 + 遊戲結束
@@ -70,12 +96,12 @@ function drawCard() {
     state.score += 1;
     playSound('click');
   }
-  
+
   // 記錄歷史
   state.history.unshift(card);
   if (state.history.length > 10) state.history.pop();
-  
-  saveHighScore();
+
+  await saveHighScore();
   render();
 }
 
@@ -84,7 +110,7 @@ function startNewGame() {
   state.score = 0;
   state.history = [];
   state.gameOver = false;
-  
+
   // 淡出動畫
   const cardsEl = $('.cards');
   if (cardsEl) {
@@ -99,53 +125,58 @@ function startNewGame() {
 }
 
 // 渲染 UI
-function render() {
+async function render() {
+  // 確保高分已載入（首次）
+  if (state.history.length === 0 && state.highScore === 0) {
+    await loadHighScore();
+  }
+
   const gameDiv = $('#game');
-  
+
   // 遊戲控制區（重新開始按鈕）
   const restartBtn = document.createElement('button');
   restartBtn.className = 'restart-btn';
   restartBtn.textContent = state.gameOver ? '再玩一次' : '重新開始';
   restartBtn.onclick = startNewGame;
-  
+
   // 分數面板
   const scoreBoard = document.createElement('div');
   scoreBoard.className = 'score-board';
-  
+
   const currentScore = document.createElement('div');
   currentScore.className = 'current-score';
   currentScore.innerHTML = `
     <span>目前分數</span>
     <strong>${state.score}</strong>
   `;
-  
+
   const highScore = document.createElement('div');
   highScore.className = 'high-score';
   highScore.innerHTML = `
     <span>最高分</span>
     <strong>${state.highScore}</strong>
   `;
-  
+
   scoreBoard.append(currentScore, highScore);
-  
+
   // 卡片區域
   const cardsContainer = document.createElement('div');
   cardsContainer.className = 'cards';
-  
+
   // 抽卡按鈕（未結束時顯示）
   if (!state.gameOver) {
     const drawBtn = document.createElement('button');
     drawBtn.className = 'draw-btn';
     drawBtn.innerHTML = '<span>抽一張卡片</span>';
     drawBtn.onclick = drawCard;
-    
+
     cardsContainer.appendChild(drawBtn);
   }
-  
+
   // 已抽卡片顯示
   const historyDiv = document.createElement('div');
   historyDiv.className = 'history';
-  
+
   if (state.history.length > 0) {
     state.history.forEach(card => {
       const cardEl = document.createElement('div');
@@ -160,7 +191,7 @@ function render() {
   } else {
     historyDiv.innerHTML = '<p class="empty-msg">點擊抽卡開始遊戲</p>';
   }
-  
+
   // 遊戲結束狀態
   const statusMsg = document.createElement('div');
   statusMsg.className = 'status-msg';
@@ -170,12 +201,12 @@ function render() {
       <p>${state.score >= 10 ? '太神了！' : state.score >= 5 ? '表現不错！' : '再接再厲！'}</p>
     `;
   }
-  
+
   // 許可宣告（遊戲內 credits）
   const attribution = document.createElement('div');
   attribution.className = 'attribution';
   attribution.innerHTML = '<small>音效來源：Kenney.nl（CC0）</small>';
-  
+
   gameDiv.innerHTML = '';
   gameDiv.append(restartBtn, scoreBoard, cardsContainer, historyDiv, statusMsg, attribution);
 }
