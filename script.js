@@ -46,15 +46,27 @@ function playSound(key) {
   }
 }
 
+// 取得宿主注入的 PG.kv（無宿主環境時回 null；最高分僅本局顯示）
+async function pgKv() {
+  try {
+    if (window.PG) {
+      if (window.PG.ready) await window.PG.ready;
+      return window.PG.kv || null;
+    }
+  } catch (e) { /* ignore */ }
+  return null;
+}
+
 // 從 KV 載入最高分
 async function loadHighScore() {
+  const kv = await pgKv();
+  if (!kv) {
+    state.highScore = 0;
+    return;
+  }
   try {
-    const res = await fetch(`/api/kv/${HIGHSCORE_KEY}`);
-    if (res.ok) {
-      state.highScore = parseInt(await res.text(), 10) || 0;
-    } else {
-      state.highScore = 0;
-    }
+    const raw = await kv.get(HIGHSCORE_KEY);
+    state.highScore = Math.max(0, parseInt(raw || '0', 10) || 0);
   } catch (e) {
     // 若 KV 無資料，使用 0
     state.highScore = 0;
@@ -65,11 +77,10 @@ async function loadHighScore() {
 async function saveHighScore() {
   if (state.score > state.highScore) {
     state.highScore = state.score;
+    const kv = await pgKv();
+    if (!kv) return;
     try {
-      await fetch(`/api/kv/${HIGHSCORE_KEY}`, {
-        method: 'PUT',
-        body: String(state.highScore),
-      });
+      await kv.put(HIGHSCORE_KEY, String(state.highScore));
     } catch (e) {
       // KV 寫入失敗不影響遊戲
       console.warn('KV write failed:', e);
